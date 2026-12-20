@@ -3,6 +3,7 @@ import re
 from bs4 import BeautifulSoup
 from typing import List, Dict, Any
 from .base import BaseParser
+from .timeutil import infer_year
 
 class FathomEventsParser(BaseParser):
     """
@@ -12,7 +13,7 @@ class FathomEventsParser(BaseParser):
     def parse(self, html_content: bytes, **kwargs) -> List[Dict[str, Any]]:
         soup = BeautifulSoup(html_content, 'html.parser')
         parsed_shows = []
-        year = kwargs.get('year', 2026)
+        today = kwargs.get('today') or datetime.date.today()
 
         # Map event_id -> date spans from posters carousel (Other Upcoming Releases)
         event_dates = {}
@@ -25,7 +26,7 @@ class FathomEventsParser(BaseParser):
             date_div = p.find(class_='date-list')
             if date_div:
                 spans = [s.get_text(strip=True) for s in date_div.find_all('span')]
-                start, end = self._parse_fathom_dates(spans, year)
+                start, end = self._parse_fathom_dates(spans, today)
                 if start:
                     event_dates[event_id] = (start, end)
 
@@ -52,8 +53,7 @@ class FathomEventsParser(BaseParser):
                 
                 start_date, end_date = event_dates.get(event_id, (None, None))
                 if not start_date:
-                    start_date = datetime.date(year, 7, 11)
-                    end_date = start_date
+                    continue  # no date on the page: don't invent one
 
                 parsed_shows.append({
                     'date': start_date.isoformat(),
@@ -83,8 +83,7 @@ class FathomEventsParser(BaseParser):
                 event_id = item.get('id')
                 start_date, end_date = event_dates.get(event_id, (None, None))
                 if not start_date:
-                    start_date = datetime.date(year, 7, 11)
-                    end_date = start_date
+                    continue  # no date on the page: don't invent one
 
                 parsed_shows.append({
                     'date': start_date.isoformat(),
@@ -99,7 +98,7 @@ class FathomEventsParser(BaseParser):
 
         return parsed_shows
 
-    def _parse_fathom_dates(self, spans: List[str], year: int) -> tuple:
+    def _parse_fathom_dates(self, spans: List[str], today: datetime.date) -> tuple:
         months = {
             'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6,
             'jul': 7, 'aug': 8, 'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12
@@ -113,7 +112,7 @@ class FathomEventsParser(BaseParser):
                 day = int(m.group(2))
                 mon = months.get(mon_str)
                 if mon:
-                    return datetime.date(year, mon, day)
+                    return infer_year(mon, day, today)
             return None
 
         all_dates = []

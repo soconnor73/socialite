@@ -1,2 +1,4 @@
 beautifulsoup4==4.15.0
 cloudscraper==1.2.71
+tzdata==2026.6
+brotli==1.2.1

@@ -3,6 +3,7 @@ import re
 from bs4 import BeautifulSoup
 from typing import List, Dict, Any
 from .base import BaseParser
+from .timeutil import infer_year
 
 class GrandCasinoArenaParser(BaseParser):
     """
@@ -38,11 +39,17 @@ class GrandCasinoArenaParser(BaseParser):
             year_str = re.sub(r'[^\d]', '', year_str)
             
             month_num = self.month_map.get(month_str.lower()[:3])
-            if month_num and day_str.isdigit() and year_str.isdigit():
-                try:
-                    return datetime.date(int(year_str), month_num, int(day_str))
-                except ValueError:
-                    pass
+            if month_num and day_str.isdigit():
+                if year_str.isdigit():
+                    try:
+                        return datetime.date(int(year_str), month_num, int(day_str))
+                    except ValueError:
+                        pass
+                else:
+                    # The listing no longer prints a year; use the upcoming one.
+                    inferred = infer_year(month_num, int(day_str))
+                    if inferred:
+                        return inferred
                     
         # 2. Try range date next (e.g. Monster Jam)
         range_first = date_div.find(class_='m-date__rangeFirst')
@@ -58,11 +65,17 @@ class GrandCasinoArenaParser(BaseParser):
             year_str = re.sub(r'[^\d]', '', year_str)
             
             month_num = self.month_map.get(month_str.lower()[:3])
-            if month_num and day_str.isdigit() and year_str.isdigit():
-                try:
-                    return datetime.date(int(year_str), month_num, int(day_str))
-                except ValueError:
-                    pass
+            if month_num and day_str.isdigit():
+                if year_str.isdigit():
+                    try:
+                        return datetime.date(int(year_str), month_num, int(day_str))
+                    except ValueError:
+                        pass
+                else:
+                    # The listing no longer prints a year; use the upcoming one.
+                    inferred = infer_year(month_num, int(day_str))
+                    if inferred:
+                        return inferred
                     
         # 3. Fallback: parse raw text
         text = date_div.get_text(" ", strip=True)

@@ -49,7 +49,7 @@ All parsers inherit from `BaseParser` in `parsers/base.py` and are registered in
    - *Venues*: Luminary Arts Center, Utepils Brewery, Minneapolis Parks & Rec.
    - *Design*: Fetch clean JSON responses from WordPress Tribe Calendar REST endpoints, parsing paginated collections.
 2. **Squarespace Layout Parsers**:
-   - *Venues*: Pryes Brewing (Event Lists), MNCBA Workshops (Summary Blocks), Dame Errant Clay (Event Lists).
+   - *Venues*: Pryes Brewing (events JSON, fetched month by month), MNCBA Workshops (Summary Blocks), Dame Errant Clay (Event Lists).
    - *Design*: Parse Squarespace-specific HTML layouts using BeautifulSoup.
 3. **Custom HTML Layout Parsers**:
    - *Venues*: First Avenue, Guthrie Theater, Dakota Jazz Club, Hennepin Arts, etc.

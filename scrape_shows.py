@@ -3,8 +3,10 @@ import time
 import json
 import urllib.parse
 import urllib.request
+import urllib.error
 import os
 import gzip
+import zlib
 
 from parsers import get_parser
 
@@ -16,6 +18,38 @@ REQUEST_TIMEOUT = 30
 # `total` field to know when to stop — a misbehaving/hostile response could
 # otherwise keep such a loop running unbounded.
 MAX_PAGES_PER_WINDOW = 50
+
+# Retries for HTTP 429/503. Kept small: the weekly job hits ~30 sites in a row,
+# and a site that's still refusing after this is better skipped than hammered.
+MAX_FETCH_RETRIES = 2
+RETRY_BASE_DELAY_SECONDS = 15
+RETRY_MAX_DELAY_SECONDS = 60
+
+# Fetched pages are cached under raw_html/ so repeated runs while developing
+# don't re-hit every site. Many cache filenames only encode a month (or nothing
+# at all), so without expiry the weekly cron job would keep re-parsing the
+# first week's pages forever. Anything older than this is deleted at startup.
+RAW_CACHE_DIR = 'raw_html'
+RAW_CACHE_MAX_AGE_SECONDS = 12 * 60 * 60
+
+
+def prune_raw_cache(cache_dir=RAW_CACHE_DIR, max_age=RAW_CACHE_MAX_AGE_SECONDS):
+    """Delete cached responses older than max_age seconds."""
+    if not os.path.isdir(cache_dir):
+        return 0
+    cutoff = time.time() - max_age
+    removed = 0
+    for name in os.listdir(cache_dir):
+        path = os.path.join(cache_dir, name)
+        try:
+            if os.path.isfile(path) and os.path.getmtime(path) < cutoff:
+                os.remove(path)
+                removed += 1
+        except OSError as e:
+            print(f"Could not remove stale cache file {path}: {e}")
+    if removed:
+        print(f"Removed {removed} stale cached responses from {cache_dir}/")
+    return removed
 
 def get_page_content(url, use_cloudscraper=False):
     print(f"Fetching: {url}")
@@ -33,15 +67,58 @@ def get_page_content(url, use_cloudscraper=False):
         'Accept-Encoding': 'gzip, deflate'
     }
     req = urllib.request.Request(url, headers=headers)
+    for attempt in range(MAX_FETCH_RETRIES + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as response:
+                return decode_body(response.read(),
+                                   response.info().get('Content-Encoding'))
+        except urllib.error.HTTPError as e:
+            # Back off and retry when the site says we're going too fast
+            # (429) or it's briefly unavailable (503), honouring Retry-After.
+            if e.code in (429, 503) and attempt < MAX_FETCH_RETRIES:
+                delay = retry_delay_seconds(e.headers.get('Retry-After'), attempt)
+                print(f"HTTP {e.code} from {url}; retrying in {delay}s")
+                time.sleep(delay)
+                continue
+            print(f"Error fetching {url}: {e}")
+            return None
+        except Exception as e:
+            print(f"Error fetching {url}: {e}")
+            return None
+    return None
+
+
+def decode_body(content, content_encoding):
+    """
+    Undo the response's Content-Encoding. Some CDNs ignore Accept-Encoding
+    and send a cached Brotli body regardless (Grand Casino Arena's does, via a
+    malformed Vary header), so handle br as well as gzip/deflate.
+    """
+    enc = (content_encoding or '').strip().lower()
     try:
-        with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as response:
-            content = response.read()
-            if response.info().get('Content-Encoding') == 'gzip':
-                content = gzip.decompress(content)
-            return content
+        if enc == 'gzip' or content[:2] == b'\x1f\x8b':
+            return gzip.decompress(content)
+        if enc == 'deflate':
+            try:
+                return zlib.decompress(content)
+            except zlib.error:
+                return zlib.decompress(content, -zlib.MAX_WBITS)  # raw deflate
+        if enc == 'br':
+            import brotli
+            return brotli.decompress(content)
     except Exception as e:
-        print(f"Error fetching {url}: {e}")
+        print(f"Could not decode {enc or 'unlabelled'} response body: {e}")
         return None
+    return content
+
+
+def retry_delay_seconds(retry_after, attempt):
+    """Seconds to wait before a retry: Retry-After if sane, else backoff."""
+    try:
+        delay = int(str(retry_after).strip())
+    except (TypeError, ValueError):
+        delay = RETRY_BASE_DELAY_SECONDS * (2 ** attempt)
+    return max(1, min(delay, RETRY_MAX_DELAY_SECONDS))
 
 def get_month_windows(start_date, end_date):
     windows = []
@@ -243,7 +320,7 @@ def scrape_site(site_name, start_date, end_date):
                     f.write(html)
                 time.sleep(1)
         if html:
-            shows = parser.parse(html)
+            shows = parser.parse(html, start_date=start_date, end_date=end_date)
             print(f"Parsed {len(shows)} shows from mnufc.com")
             all_shows.extend(shows)
 
@@ -634,24 +711,29 @@ def scrape_site(site_name, start_date, end_date):
                 page += 1
 
     elif site_name == 'pryes_brewing':
-        filepath = "raw_html/pryes_brewing.html"
-        html = None
-        if os.path.exists(filepath):
-            print(f"Using cached file: {filepath}")
-            with open(filepath, 'rb') as f:
-                html = f.read()
-        else:
-            url = "https://www.pryesbrewing.com/events"
-            html = get_page_content(url)
-            if html:
-                os.makedirs("raw_html", exist_ok=True)
-                with open(filepath, "wb") as f:
-                    f.write(html)
-                time.sleep(1)
-        if html:
-            shows = parser.parse(html)
-            print(f"Parsed {len(shows)} shows from pryesbrewing.com")
-            all_shows.extend(shows)
+        # Squarespace events collection, now a month calendar: fetch each
+        # month in the window as JSON (?format=json&month=january-2027).
+        from parsers.pryes_brewing import EVENTS_URL
+        for month_str in get_month_strings(start_date, end_date):
+            year, month = (int(x) for x in month_str.split('-'))
+            month_param = f"{datetime.date(year, month, 1).strftime('%B').lower()}-{year}"
+            filepath = f"raw_html/pryes_brewing_{month_str}.json"
+            raw = None
+            if os.path.exists(filepath):
+                print(f"Using cached file: {filepath}")
+                with open(filepath, 'rb') as f:
+                    raw = f.read()
+            else:
+                raw = get_page_content(f"{EVENTS_URL}?format=json&month={month_param}")
+                if raw:
+                    os.makedirs("raw_html", exist_ok=True)
+                    with open(filepath, "wb") as f:
+                        f.write(raw)
+                    time.sleep(1)
+            if raw:
+                shows = parser.parse(raw)
+                print(f"Parsed {len(shows)} shows from pryesbrewing.com ({month_str})")
+                all_shows.extend(shows)
 
     elif site_name == 'mncba_workshops':
         filepath = "raw_html/mncba_workshops.html"
@@ -890,7 +972,7 @@ def scrape_site(site_name, start_date, end_date):
                     f.write(html)
                 time.sleep(1)
         if html:
-            shows = parser.parse(html, year=start_date.year)
+            shows = parser.parse(html, today=start_date)
             print(f"Parsed {len(shows)} shows from fathomentertainment.com")
             all_shows.extend(shows)
 
@@ -932,6 +1014,7 @@ def main():
     # Set target timeframe: 120 days starting today
     start_date = datetime.date.today()
     end_date = start_date + datetime.timedelta(days=120)
+    prune_raw_cache()
     
     # List of sites to scrape
     sites_to_scrape = ['first_avenue', 'grand_casino_arena', 'acme_comedy_club', 'guthrie_theater', 'minneapolis', 'mn_united_fc', 'minnesota_twins', 'target_center', 'minnesota_orchestra', 'hennepin_arts', 'us_bank_stadium', 'northrop_auditorium', 'ordway_theater', 'visit_stpaul', 'dakota_jazz_club', 'berlin_jazz_club', 'crooners', 'visit_duluth', 'luminary_arts_center', 'utepils_brewery', 'pryes_brewing', 'mncba_workshops', 'coch_cooking_classes', 'dame_errant_clay', 'mpls_parks', 'trylon_cinema', 'parkway_theater', 'fillmore_minneapolis', 'litt_pinball_bar', 'castle_danger_brewery', 'train_ride', 'mn_state_fair_grandstand', 'fathom_events']

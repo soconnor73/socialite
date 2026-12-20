@@ -3,6 +3,7 @@ import re
 from bs4 import BeautifulSoup
 from typing import List, Dict, Any
 from .base import BaseParser
+from .timeutil import infer_year
 
 class NorthropAuditoriumParser(BaseParser):
     """
@@ -26,7 +27,7 @@ class NorthropAuditoriumParser(BaseParser):
     def parse_date(self, month_str: str, day_str: str) -> datetime.date:
         """
         Parses month and day strings to a datetime.date object.
-        Resolves year according to the Northrop 2026-27 season (Sep-Dec -> 2026, Jan-Aug -> 2027).
+        Resolves the year to the upcoming occurrence (see timeutil.infer_year).
         """
         month = self.month_map.get(month_str.lower().strip())
         if not month:
@@ -36,13 +37,8 @@ class NorthropAuditoriumParser(BaseParser):
         except ValueError:
             return None
             
-        # Determine year: Northrop season 2026-27
-        # September - December is 2026, January - August is 2027
-        if month >= 9:
-            year = 2026
-        else:
-            year = 2027
-        return datetime.date(year, month, day)
+        # Listings show only month and day; pick the upcoming occurrence.
+        return infer_year(month, day)
 
     def parse(self, html_content: bytes, **kwargs) -> List[Dict[str, Any]]:
         """

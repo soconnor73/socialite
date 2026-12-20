@@ -5,6 +5,7 @@ import urllib.request
 import urllib.parse
 from typing import List, Dict, Any
 from .base import BaseParser
+from .timeutil import VENUE_TZ
 
 # Only these hosts may be used as the Forge DAPI base, even if the page's HTML
 # claims otherwise (SSRF hardening — see _is_safe_dapi_base).
@@ -203,9 +204,9 @@ class MNUnitedFCParser(BaseParser):
             print(f"[MNUFC Parser] Warning: Dynamic competition load failed: {ex}. Using fallbacks.")
 
         # 3. Target ranges
-        # Target dates are June 20, 2026 to August 19, 2026
-        target_start = datetime.date(2026, 6, 20)
-        target_end = datetime.date(2026, 8, 19)
+        # The scraper's window (defaults: today through +120 days)
+        target_start = kwargs.get('start_date') or datetime.date.today()
+        target_end = kwargs.get('end_date') or (target_start + datetime.timedelta(days=120))
 
         # 4. Fetch and page matches
         all_matches = []
@@ -224,7 +225,7 @@ class MNUnitedFCParser(BaseParser):
                 last_dt_str = items[-1].get('fields', {}).get('matchDateTime')
                 if last_dt_str:
                     last_utc_dt = datetime.datetime.fromisoformat(last_dt_str.replace('Z', '+00:00'))
-                    last_local_date = (last_utc_dt - datetime.timedelta(hours=5)).date()
+                    last_local_date = last_utc_dt.astimezone(VENUE_TZ).date()
                     if last_local_date < target_start:
                         break
                 skip += limit
@@ -241,9 +242,9 @@ class MNUnitedFCParser(BaseParser):
             if not dt_str:
                 continue
 
-            # Parse datetime and shift to Central Time (UTC -5 hours)
+            # Kickoff is given in UTC; convert to Central (handles CST/CDT)
             utc_dt = datetime.datetime.fromisoformat(dt_str.replace('Z', '+00:00'))
-            local_dt = utc_dt - datetime.timedelta(hours=5)
+            local_dt = utc_dt.astimezone(VENUE_TZ)
             match_date = local_dt.date()
 
             # Filter to 60-day window

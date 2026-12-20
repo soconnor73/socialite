@@ -2,6 +2,7 @@ import json
 import datetime
 from typing import List, Dict, Any, Optional
 from .base import BaseParser
+from .timeutil import local_datetime_from_ms
 
 
 class ParkwayTheaterParser(BaseParser):
@@ -32,7 +33,7 @@ class ParkwayTheaterParser(BaseParser):
             return None
         
         try:
-            start_dt = datetime.datetime.fromtimestamp(start_ms / 1000.0)
+            start_dt = local_datetime_from_ms(start_ms)
             start_date_iso = start_dt.date().isoformat()
         except (ValueError, OSError, TypeError):
             return None
@@ -42,7 +43,7 @@ class ParkwayTheaterParser(BaseParser):
         end_ms = ev.get('endDate')
         if end_ms:
             try:
-                end_dt = datetime.datetime.fromtimestamp(end_ms / 1000.0)
+                end_dt = local_datetime_from_ms(end_ms)
                 end_date_iso = end_dt.date().isoformat()
             except Exception:
                 pass
