@@ -10,6 +10,12 @@ services:
     # escalation via setuid/setgid binaries if the container is compromised.
     security_opt:
       - no-new-privileges:true
+    # Keep scraped event data across redeploys. A named volume (not a bind
+    # mount) is used on purpose: when Docker first creates it empty, it is
+    # seeded with the image's /app/events contents, so a fresh deploy never
+    # serves an empty calendar. After that, the weekly cron scrape owns it.
+    volumes:
+      - events:/app/events
     networks:
       - proxy_network
     labels:
@@ -26,6 +32,9 @@ services:
       - homepage.icon=https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/synology-calendar.png
       - homepage.href=https://socialite.apoapsis.xyz
       - homepage.description=Socialite Calendar
+volumes:
+  events:
+    name: socialite_events
 networks:
   proxy_network:
     external: true
