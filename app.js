@@ -1,5 +1,17 @@
 // Global Application State
 const initialToday = new Date();
+const DEFAULT_WINDOW_DAYS = 30;
+
+// Format a Date as YYYY-MM-DD in local time (toISOString would shift to UTC)
+function toLocalISODate(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+const initialWindowEnd = new Date(initialToday.getFullYear(), initialToday.getMonth(), initialToday.getDate() + DEFAULT_WINDOW_DAYS);
+
 let initialSavedEvents = [];
 try {
     initialSavedEvents = JSON.parse(localStorage.getItem('socialite_saved_events') || '[]');
@@ -15,8 +27,8 @@ let appState = {
     currentMonth: initialToday.getMonth(), // 0-indexed
     viewMode: 'list', // 'grid', 'list', or 'saved'
     searchQuery: '',
-    startDate: '2026-06-20',
-    endDate: '2026-10-18',
+    startDate: toLocalISODate(initialToday),
+    endDate: toLocalISODate(initialWindowEnd),
     selectedDate: null,
     savedEvents: initialSavedEvents
 };
@@ -190,7 +202,9 @@ function setupEventListeners() {
         applyFilters();
     });
 
-    // Date Filters
+    // Date Filters (default to today through today + DEFAULT_WINDOW_DAYS)
+    dom.startDateFilter.value = appState.startDate;
+    dom.endDateFilter.value = appState.endDate;
     dom.startDateFilter.addEventListener('change', (e) => {
         appState.startDate = e.target.value;
         applyFilters();
