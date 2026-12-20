@@ -38,12 +38,10 @@ const SOURCE_METADATA = {
     'first_avenue': { name: 'First Avenue', color: 'var(--clr-first-avenue)' },
     'grand_casino_arena': { name: 'Grand Casino Arena', color: 'var(--clr-grand-casino)' },
     'acme_comedy_club': { name: 'Acme Comedy Club', color: 'var(--clr-acme-comedy)' },
-    'guthrie_theater': { name: 'Guthrie Theater', color: 'var(--clr-guthrie-theater)' },
     'minneapolis': { name: 'Minneapolis.org', color: 'var(--clr-minneapolis)' },
     'mn_united_fc': { name: 'MN United FC', color: 'var(--clr-mn-united-fc)' },
     'minnesota_twins': { name: 'Minnesota Twins', color: 'var(--clr-minnesota-twins)' },
     'target_center': { name: 'Target Center', color: 'var(--clr-target-center)' },
-    'minnesota_orchestra': { name: 'Minnesota Orchestra', color: 'var(--clr-minnesota-orchestra)' },
     'hennepin_arts': { name: 'Hennepin Arts', color: 'var(--clr-hennepin-arts)' },
     'us_bank_stadium': { name: 'U.S. Bank Stadium', color: 'var(--clr-us-bank-stadium)' },
     'northrop_auditorium': { name: 'Northrop Auditorium', color: 'var(--clr-northrop-auditorium)' },
@@ -54,7 +52,6 @@ const SOURCE_METADATA = {
     'crooners': { name: 'Crooners Supper Club', color: 'var(--clr-crooners)' },
     'visit_duluth': { name: 'Visit Duluth', color: 'var(--clr-visit-duluth)' },
     'luminary_arts_center': { name: 'Luminary Arts Center', color: 'var(--clr-luminary-arts-center)' },
-    'utepils_brewery': { name: 'Utepils Brewery', color: 'var(--clr-utepils-brewery)' },
     'pryes_brewing': { name: 'Pryes Brewing', color: 'var(--clr-pryes-brewing)' },
     'mncba_workshops': { name: 'MNCBA Workshops', color: 'var(--clr-mncba-workshops)' },
     'coch_cooking_classes': { name: 'CoCH Cooking Classes', color: 'var(--clr-coch-cooking-classes)' },
@@ -62,7 +59,6 @@ const SOURCE_METADATA = {
     'mpls_parks': { name: 'MPLS Parks & Rec', color: 'var(--clr-mpls-parks)' },
     'trylon_cinema': { name: 'Trylon Cinema', color: 'var(--clr-trylon-cinema)' },
     'parkway_theater': { name: 'Parkway Theater', color: 'var(--clr-parkway-theater)' },
-    'fillmore_minneapolis': { name: 'Fillmore Minneapolis', color: 'var(--clr-fillmore-minneapolis)' },
     'litt_pinball_bar': { name: 'LITT Pinball Bar', color: 'var(--clr-litt-pinball)' },
     'castle_danger_brewery': { name: 'Castle Danger Brewery', color: 'var(--clr-castle-danger)' },
     'train_ride': { name: 'Osceola Train Rides', color: 'var(--clr-train-ride)' },
@@ -74,17 +70,17 @@ const CATEGORY_MAP = {
     'music': {
         name: 'Music & Concerts',
         color: '#6366f1', // indigo
-        sources: ['berlin_jazz_club', 'crooners', 'dakota_jazz_club', 'fillmore_minneapolis', 'first_avenue', 'grand_casino_arena', 'minnesota_orchestra', 'us_bank_stadium', 'mn_state_fair_grandstand']
+        sources: ['berlin_jazz_club', 'crooners', 'dakota_jazz_club', 'first_avenue', 'grand_casino_arena', 'us_bank_stadium', 'mn_state_fair_grandstand']
     },
     'performing_arts': {
         name: 'Performing Arts & Comedy',
         color: '#ec4899', // pink
-        sources: ['acme_comedy_club', 'guthrie_theater', 'hennepin_arts', 'luminary_arts_center', 'northrop_auditorium', 'ordway_theater']
+        sources: ['acme_comedy_club', 'hennepin_arts', 'luminary_arts_center', 'northrop_auditorium', 'ordway_theater']
     },
     'socials': {
         name: 'Food, Drink & Socials',
         color: '#f59e0b', // amber
-        sources: ['castle_danger_brewery', 'coch_cooking_classes', 'litt_pinball_bar', 'utepils_brewery', 'pryes_brewing']
+        sources: ['castle_danger_brewery', 'coch_cooking_classes', 'litt_pinball_bar', 'pryes_brewing']
     },
     'sports': {
         name: 'Sports & Athletics',

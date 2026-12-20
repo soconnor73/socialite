@@ -46,13 +46,13 @@ Open `http://localhost:8000` in your web browser to interact with the applicatio
 All parsers inherit from `BaseParser` in `parsers/base.py` and are registered in `parsers/__init__.py`. They fall into four primary categories:
 
 1. **WordPress Tribe REST API Parsers**:
-   - *Venues*: Luminary Arts Center, Utepils Brewery, Minneapolis Parks & Rec.
+   - *Venues*: Luminary Arts Center, Minneapolis Parks & Rec.
    - *Design*: Fetch clean JSON responses from WordPress Tribe Calendar REST endpoints, parsing paginated collections.
 2. **Squarespace Layout Parsers**:
    - *Venues*: Pryes Brewing (events JSON, fetched month by month), MNCBA Workshops (Summary Blocks), Dame Errant Clay (Event Lists).
    - *Design*: Parse Squarespace-specific HTML layouts using BeautifulSoup.
 3. **Custom HTML Layout Parsers**:
-   - *Venues*: First Avenue, Guthrie Theater, Dakota Jazz Club, Hennepin Arts, etc.
+   - *Venues*: First Avenue, Dakota Jazz Club, Hennepin Arts, etc.
    - *Design*: Custom tag selectors tailored to the specific raw layouts of those websites.
 4. **Site-Specific JSON API Parsers**:
    - *Venues*: Crooners (custom Eventbrite listing endpoint), Visit Duluth (theme's Kraken events endpoint; recurring series are expanded into one show per date).
@@ -67,12 +67,10 @@ All parsers inherit from `BaseParser` in `parsers/base.py` and are registered in
 | `first_avenue` | First Avenue | `#e11d48` | Rose Red |
 | `grand_casino_arena` | Grand Casino Arena | `#84cc16` | Lime Green |
 | `acme_comedy_club` | Acme Comedy Club | `#3b82f6` | Royal Blue |
-| `guthrie_theater` | Guthrie Theater | `#ea580c` | Deep Orange |
 | `minneapolis` | Minneapolis.org | `#8b5cf6` | Violet |
 | `mn_united_fc` | MN United FC | `#06b6d4` | Cyan |
 | `minnesota_twins` | Minnesota Twins | `#ef4444` | Red |
 | `target_center` | Target Center | `#f43f5e` | Rose |
-| `minnesota_orchestra` | Minnesota Orchestra | `#10b981` | Emerald |
 | `hennepin_arts` | Hennepin Arts | `#f59e0b` | Yellow/Amber |
 | `us_bank_stadium` | U.S. Bank Stadium | `#eab308` | Gold |
 | `northrop_auditorium` | Northrop Auditorium | `#991b1b` | Crimson |
@@ -83,12 +81,24 @@ All parsers inherit from `BaseParser` in `parsers/base.py` and are registered in
 | `crooners` | Crooners Supper Club | `#be185d` | Pink |
 | `visit_duluth` | Visit Duluth | `#0891b2` | Cyan/Lake Teal |
 | `luminary_arts_center` | Luminary Arts Center | `#f97316` | Bright Orange |
-| `utepils_brewery` | Utepils Brewery | `#16a34a` | Forest Green |
 | `pryes_brewing` | Pryes Brewing | `#b45309` | Copper/Bronze |
 | `mncba_workshops` | MNCBA Workshops | `#dc2626` | MCBA Crimson |
 | `coch_cooking_classes` | CoCH Cooking Classes | `#9a3412` | Terracotta |
 | `dame_errant_clay` | Dame Errant Clay | `#a21caf` | Fuchsia Clay |
 | `mpls_parks` | MPLS Parks & Rec | `#059669` | Emerald Green |
+
+### Disabled sources
+
+These sites now block automated requests, so the scraper skips them
+(see `DISABLED_SITES` in `scrape_shows.py`). Their parsers are kept in case
+the site offers an official feed or API later.
+
+| Key Name | Venue | Reason |
+| :--- | :--- | :--- |
+| `guthrie_theater` | Guthrie Theater | Cloudflare bot challenge |
+| `minnesota_orchestra` | Minnesota Orchestra | Cloudflare bot challenge |
+| `utepils_brewery` | Utepils Brewery | Cloudflare 429 on every request |
+| `fillmore_minneapolis` | The Fillmore Minneapolis | 429 to non-browser clients (Ticketmaster's Discovery API would be the supported route) |
 
 ---
 

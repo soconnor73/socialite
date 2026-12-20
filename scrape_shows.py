@@ -32,6 +32,17 @@ RETRY_MAX_DELAY_SECONDS = 60
 RAW_CACHE_DIR = 'raw_html'
 RAW_CACHE_MAX_AGE_SECONDS = 12 * 60 * 60
 
+# Sources whose sites now refuse automated requests. They are skipped by the
+# scraper and their old output files are deleted, so stale events don't linger
+# in events.json. The parsers stay in the repo so a source can be turned back
+# on if the site offers an official feed or API. Do not work around the block.
+DISABLED_SITES = {
+    'guthrie_theater': 'Cloudflare bot challenge on every page',
+    'minnesota_orchestra': 'Cloudflare bot challenge on every page',
+    'utepils_brewery': 'Cloudflare returns 429 for every request',
+    'fillmore_minneapolis': 'returns 429 to non-browser clients',
+}
+
 
 def prune_raw_cache(cache_dir=RAW_CACHE_DIR, max_age=RAW_CACHE_MAX_AGE_SECONDS):
     """Delete cached responses older than max_age seconds."""
@@ -51,17 +62,8 @@ def prune_raw_cache(cache_dir=RAW_CACHE_DIR, max_age=RAW_CACHE_MAX_AGE_SECONDS):
         print(f"Removed {removed} stale cached responses from {cache_dir}/")
     return removed
 
-def get_page_content(url, use_cloudscraper=False):
+def get_page_content(url):
     print(f"Fetching: {url}")
-    if use_cloudscraper:
-        try:
-            import cloudscraper
-            scraper = cloudscraper.create_scraper()
-            response = scraper.get(url, timeout=REQUEST_TIMEOUT)
-            return response.content
-        except Exception as e:
-            print(f"Cloudscraper fetch failed: {e}. Falling back to standard fetch.")
-
     headers = {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
         'Accept-Encoding': 'gzip, deflate'
@@ -249,7 +251,7 @@ def scrape_site(site_name, start_date, end_date):
                 html = f.read()
         else:
             url = "https://www.guthrietheater.org/"
-            html = get_page_content(url, use_cloudscraper=True)
+            html = get_page_content(url)
             if html:
                 os.makedirs("raw_html", exist_ok=True)
                 with open(filepath, "wb") as f:
@@ -1019,8 +1021,17 @@ def main():
     # List of sites to scrape
     sites_to_scrape = ['first_avenue', 'grand_casino_arena', 'acme_comedy_club', 'guthrie_theater', 'minneapolis', 'mn_united_fc', 'minnesota_twins', 'target_center', 'minnesota_orchestra', 'hennepin_arts', 'us_bank_stadium', 'northrop_auditorium', 'ordway_theater', 'visit_stpaul', 'dakota_jazz_club', 'berlin_jazz_club', 'crooners', 'visit_duluth', 'luminary_arts_center', 'utepils_brewery', 'pryes_brewing', 'mncba_workshops', 'coch_cooking_classes', 'dame_errant_clay', 'mpls_parks', 'trylon_cinema', 'parkway_theater', 'fillmore_minneapolis', 'litt_pinball_bar', 'castle_danger_brewery', 'train_ride', 'mn_state_fair_grandstand', 'fathom_events']
     
+    for site, reason in DISABLED_SITES.items():
+        stale = os.path.join("events", f"{site.replace('_', '-')}-events.json")
+        if os.path.exists(stale):
+            os.remove(stale)
+            print(f"Removed {stale} ({site} is disabled: {reason})")
+
     if len(sys.argv) > 1:
         target_site = sys.argv[1]
+        if target_site in DISABLED_SITES:
+            print(f"{target_site} is disabled: {DISABLED_SITES[target_site]}")
+            sys.exit(1)
         if target_site in sites_to_scrape:
             sites_to_scrape = [target_site]
         else:
@@ -1028,6 +1039,8 @@ def main():
             sys.exit(1)
             
     for site in sites_to_scrape:
+        if site in DISABLED_SITES:
+            continue
         scrape_site(site, start_date, end_date)
 
 if __name__ == "__main__":
