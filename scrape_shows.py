@@ -453,68 +453,65 @@ def scrape_site(site_name, start_date, end_date):
             all_shows.extend(shows)
 
     elif site_name == 'crooners':
-        # Crooners uses Tribe monthly calendar view
-        months_to_fetch = get_month_strings(start_date, end_date)
-        for month_str in months_to_fetch:
-            filepath = f"raw_html/crooners_month_{month_str}.html"
-            html = None
+        # Crooners' calendar is fed by a custom Eventbrite-backed REST endpoint
+        # (the old Tribe month pages now 404). One request returns about four
+        # months of upcoming events, covering the whole scrape window.
+        from parsers.crooners import LISTING_URL
+        filepath = f"raw_html/crooners_listing_{start_date.isoformat()}.json"
+        raw = None
+        if os.path.exists(filepath):
+            print(f"Using cached file: {filepath}")
+            with open(filepath, 'rb') as f:
+                raw = f.read()
+        else:
+            raw = get_page_content(LISTING_URL)
+            if raw:
+                os.makedirs("raw_html", exist_ok=True)
+                with open(filepath, "wb") as f:
+                    f.write(raw)
+                time.sleep(1)
+        if raw:
+            shows = parser.parse(raw)
+            print(f"Parsed {len(shows)} shows from croonersmn.com")
+            all_shows.extend(shows)
+
+    elif site_name == 'visit_duluth':
+        # Visit Duluth's events come from its theme's "Kraken" REST endpoint
+        # (the old Tribe API now 404s). Dates must be Ymd and date_filter=true,
+        # or the date range is ignored. The parser expands recurring series
+        # into per-date shows within [start_date, end_date].
+        from parsers.visit_duluth import API_BASE, PER_PAGE
+        s_ymd, e_ymd = start_date.strftime('%Y%m%d'), end_date.strftime('%Y%m%d')
+        page = 1
+        while page <= MAX_PAGES_PER_WINDOW:
+            filepath = f"raw_html/visit_duluth_kraken_{s_ymd}_{e_ymd}_p{page}.json"
+            raw = None
             if os.path.exists(filepath):
                 print(f"Using cached file: {filepath}")
                 with open(filepath, 'rb') as f:
-                    html = f.read()
+                    raw = f.read()
             else:
-                url = f"https://www.croonersmn.com/events/month/{month_str}/"
-                html = get_page_content(url)
-                if html:
+                url = (f"{API_BASE}?start_date={s_ymd}&end_date={e_ymd}"
+                       f"&date_filter=true&per_page={PER_PAGE}&page={page}")
+                raw = get_page_content(url)
+                if raw:
                     os.makedirs("raw_html", exist_ok=True)
-                    with open(filepath, "wb") as f:
-                        f.write(html)
-                    time.sleep(1)
-            if html:
-                shows = parser.parse(html)
-                print(f"Parsed {len(shows)} shows from croonersmn.com ({month_str})")
-                all_shows.extend(shows)
-
-    elif site_name == 'visit_duluth':
-        # Visit Duluth uses Tribe REST API — HTML month pages require JS navigation
-        # Fetch paginated API responses for each month in the target window
-        api_base = 'https://visitduluth.com/wp-json/tribe/events/v1/events'
-        month_windows = get_month_windows(start_date, end_date)
-        for (w_start, w_end) in month_windows:
-            page = 1
-            while page <= MAX_PAGES_PER_WINDOW:
-                cache_key = f"{w_start}_{w_end}_p{page}"
-                filepath = f"raw_html/visit_duluth_{cache_key}.json"
-                raw = None
-                if os.path.exists(filepath):
-                    print(f"Using cached file: {filepath}")
-                    with open(filepath, 'rb') as f:
-                        raw = f.read()
-                else:
-                    url = (f"{api_base}?start_date={w_start}&end_date={w_end}"
-                           f"&per_page=50&page={page}")
-                    raw = get_page_content(url)
-                    if raw:
-                        os.makedirs("raw_html", exist_ok=True)
-                        with open(filepath, 'wb') as f:
-                            f.write(raw)
-                        time.sleep(0.5)
-                if not raw:
-                    break
-                shows = parser.parse(raw)
-                print(f"Parsed {len(shows)} shows from visitduluth.com ({w_start} p{page})")
-                all_shows.extend(shows)
-                # Check if more pages exist
-                try:
-                    import json as _json
-                    data = _json.loads(raw)
-                    total = int(data.get('total', 0))
-                    fetched_so_far = (page - 1) * 50 + len(shows)
-                    if fetched_so_far >= total:
-                        break
-                except Exception:
-                    break
-                page += 1
+                    with open(filepath, 'wb') as f:
+                        f.write(raw)
+                    time.sleep(0.5)
+            if not raw:
+                break
+            shows = parser.parse(raw, start_date=start_date, end_date=end_date)
+            print(f"Parsed {len(shows)} shows from visitduluth.com (p{page})")
+            all_shows.extend(shows)
+            # A short (or non-list) page means this was the last one.
+            try:
+                page_items = json.loads(raw)
+            except ValueError:
+                break
+            if not isinstance(page_items, list) or len(page_items) < PER_PAGE:
+                break
+            page += 1
 
     elif site_name == 'castle_danger_brewery':
         # Castle Danger Brewery uses Tribe REST API

@@ -43,17 +43,20 @@ Open `http://localhost:8000` in your web browser to interact with the applicatio
 - **[aggregate_events.py](file:///C:/Users/oconn/Documents/Code/Socialite/aggregate_events.py)**: Traverses individual venue JSON lists and merges them into `events.json` with de-duplication.
 
 ### Parser Architecture
-All parsers inherit from `BaseParser` in `parsers/base.py` and are registered in `parsers/__init__.py`. They fall into three primary categories:
+All parsers inherit from `BaseParser` in `parsers/base.py` and are registered in `parsers/__init__.py`. They fall into four primary categories:
 
 1. **WordPress Tribe REST API Parsers**:
-   - *Venues*: Visit Duluth, Luminary Arts Center, Utepils Brewery, Minneapolis Parks & Rec.
+   - *Venues*: Luminary Arts Center, Utepils Brewery, Minneapolis Parks & Rec.
    - *Design*: Fetch clean JSON responses from WordPress Tribe Calendar REST endpoints, parsing paginated collections.
 2. **Squarespace Layout Parsers**:
    - *Venues*: Pryes Brewing (Event Lists), MNCBA Workshops (Summary Blocks), Dame Errant Clay (Event Lists).
    - *Design*: Parse Squarespace-specific HTML layouts using BeautifulSoup.
 3. **Custom HTML Layout Parsers**:
-   - *Venues*: First Avenue, Guthrie Theater, Dakota Jazz Club, Crooners, Hennepin Arts, etc.
+   - *Venues*: First Avenue, Guthrie Theater, Dakota Jazz Club, Hennepin Arts, etc.
    - *Design*: Custom tag selectors tailored to the specific raw layouts of those websites.
+4. **Site-Specific JSON API Parsers**:
+   - *Venues*: Crooners (custom Eventbrite listing endpoint), Visit Duluth (theme's Kraken events endpoint; recurring series are expanded into one show per date).
+   - *Design*: Fetch the JSON endpoint each site's own calendar page uses.
 
 ---
 
